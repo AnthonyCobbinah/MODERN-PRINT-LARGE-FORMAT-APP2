@@ -1,0 +1,18 @@
+{
+  "short_name": "ModernPrint",
+  "name": "Modern Print & I.T Solutions",
+  "description": "Price Calculator and Sales Manager",
+  "icons": [
+    {
+      "src": "logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0F172A",
+  "background_color": "#ffffff"
+}

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Print Pro</title>
+    <link rel="manifest" href="manifest.json">
+    <script src="https://unpkg.com/dexie/dist/dexie.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>[x-cloak] { display: none !important; }</style>
+</head>
+<body class="bg-slate-50 font-sans text-slate-900" x-data="calcApp()" x-init="initDB()">
+
+    <nav class="bg-slate-900 text-white p-4 flex justify-between items-center sticky top-0 z-50 shadow-xl">
+        <div>
+            <h1 class="font-black text-yellow-500 uppercase text-xl tracking-tighter">Modern Print</h1>
+            <div class="flex items-center gap-2">
+                <div class="w-2 h-2 rounded-full" :class="isOnline ? 'bg-green-500' : 'bg-red-500'"></div>
+                <span class="text-[9px] font-bold text-slate-400 uppercase" x-text="isOnline ? 'Online' : 'Offline'"></span>
+            </div>
+        </div>
+        <div class="flex gap-2">
+            <button @click="syncToServer()" class="bg-blue-600 px-3 py-2 rounded-lg text-[10px] font-bold uppercase active:scale-95 transition">Sync</button>
+            <button @click="showAdminModal = true" class="bg-slate-700 px-3 py-2 rounded-lg text-[10px] font-bold uppercase active:scale-95 transition">Admin</button>
+        </div>
+    </nav>
+
+    <main class="container mx-auto p-4 max-w-4xl">
+        <div x-show="view === 'calc'" class="max-w-md mx-auto space-y-4">
+            <div class="bg-white p-6 rounded-[2.5rem] shadow-2xl border border-slate-200 space-y-4">
+                <div class="space-y-3">
+                    <input type="text" x-model="form.customerName" placeholder="Customer Name" class="w-full p-4 bg-slate-50 rounded-2xl outline-none focus:ring-2 focus:ring-yellow-500 border-none">
+                    <input type="tel" x-model="form.customerPhone" placeholder="WhatsApp Number" class="w-full p-4 bg-slate-50 rounded-2xl outline-none border-none">
+                    
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-black text-slate-400 uppercase ml-2">Material</label>
+                        <select x-model="form.material" class="w-full p-4 bg-slate-100 rounded-2xl font-bold outline-none border-none">
+                            <option value="Flexy Banner">Flexy Banner</option>
+                            <option value="SAV Sticker">SAV Sticker (Div 144)</option>
+                            <option value="Reflective SAV">Reflective SAV</option>
+                            <option value="One Way Vision">One Way Vision</option>
+                            <option value="Flag Material">Flag Material</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <input type="number" x-model="form.width" placeholder="Width (ft)" class="p-4 bg-slate-50 rounded-2xl text-center font-bold outline-none">
+                        <input type="number" x-model="form.height" placeholder="Height (ft)" class="p-4 bg-slate-50 rounded-2xl text-center font-bold outline-none">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-black text-slate-400 uppercase text-center block">Price/SqFt</label>
+                            <input type="number" x-model="form.sqftPrice" class="w-full p-4 bg-yellow-50 rounded-2xl text-center font-bold text-yellow-800 outline-none">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[10px] font-black text-slate-400 uppercase text-center block">Quantity</label>
+                            <input type="number" x-model="form.quantity" class="w-full p-4 bg-blue-50 rounded-2xl text-center font-bold text-blue-800 outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900 rounded-[2rem] p-6 text-center shadow-inner">
+                    <p class="text-slate-400 text-[10px] font-bold uppercase">Unit: GH₵ <span x-text="calculateUnitPrice()"></span></p>
+                    <div class="text-4xl font-black text-yellow-500 italic">Total: GH₵ <span x-text="calculateTotalPrice()"></span></div>
+                </div>
+
+                <button @click="savePrint()" class="w-full bg-yellow-500 text-slate-900 py-5 rounded-[1.5rem] font-black text-lg shadow-xl uppercase active:scale-95 transition">Save Job</button>
+            </div>
+        </div>
+
+        <div x-show="view === 'admin'" x-cloak class="space-y-6">
+            <div class="flex justify-between items-center">
+                <button @click="view = 'calc'" class="font-bold text-blue-600 bg-blue-50 px-4 py-2 rounded-full">← Back</button>
+                <h2 class="font-black uppercase tracking-widest text-slate-800">Admin Portal</h2>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-white p-5 rounded-3xl shadow-sm border-l-4 border-yellow-500">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase">Today</p>
+                    <div class="text-2xl font-black text-slate-900">₵<span x-text="getStats().today"></span></div>
+                </div>
+                <div class="bg-white p-5 rounded-3xl shadow-sm border-l-4 border-blue-500">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase">This Month</p>
+                    <div class="text-2xl font-black text-slate-900">₵<span x-text="getStats().month"></span></div>
+                </div>
+                <div class="bg-white p-5 rounded-3xl shadow-sm border-l-4 border-green-500">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase">This Year</p>
+                    <div class="text-2xl font-black text-slate-900">₵<span x-text="getStats().year"></span></div>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-3xl shadow-sm overflow-hidden border">
+                <table class="w-full text-xs">
+                    <thead class="bg-slate-900 text-white font-bold uppercase">
+                        <tr>
+                            <th class="p-4 text-left">Date/Time</th>
+                            <th class="p-4 text-left">Customer & Material</th>
+                            <th class="p-4 text-center">Qty</th>
+                            <th class="p-4 text-right">Total (₵)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="log in stats.logs">
+                            <tr class="border-b hover:bg-slate-50">
+                                <td class="p-4 text-slate-500">
+                                    <div x-text="new Date(log.date).toLocaleDateString()"></div>
+                                    <div class="text-[10px] font-bold" x-text="new Date(log.date).toLocaleTimeString()"></div>
+                                </td>
+                                <td class="p-4">
+                                    <div class="font-black text-slate-800 uppercase" x-text="log.customerName"></div>
+                                    <div class="text-slate-500 font-medium" x-text="log.material + ' (' + log.width + 'x' + log.height + 'ft)'"></div>
+                                    <div class="text-blue-600 font-bold" x-text="log.customerPhone"></div>
+                                </td>
+                                <td class="p-4 text-center font-black text-blue-600 text-base" x-text="log.quantity"></td>
+                                <td class="p-4 text-right font-black text-slate-900 text-lg" x-text="log.price"></td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <div x-show="showAdminModal" x-cloak class="fixed inset-0 bg-slate-900/90 backdrop-blur-md flex items-center justify-center p-6 z-[100]">
+        <div class="bg-white p-8 rounded-[3rem] w-full max-w-xs text-center relative border-t-8 border-yellow-500">
+            <div class="absolute -top-10 left-1/2 -translate-x-1/2 w-20 h-20 bg-yellow-500 rounded-full flex items-center justify-center text-3xl shadow-xl border-4 border-white">🔒</div>
+            <h2 class="font-black text-slate-800 mt-8 mb-6 uppercase text-xl">Security Access</h2>
+            <input type="password" x-model="adminPass" class="w-full p-4 bg-slate-100 rounded-2xl text-center text-3xl mb-6 tracking-widest outline-none focus:ring-2 focus:ring-yellow-500 border-none" placeholder="••••">
+            <button @click="loginAdmin()" class="w-full bg-slate-900 text-white py-4 rounded-2xl font-black uppercase shadow-lg active:scale-95 transition">Unlock Dashboard</button>
+            <button @click="showAdminModal = false" class="mt-4 text-[10px] text-slate-400 font-bold uppercase tracking-widest">Cancel</button>
+        </div>
+    </div>
+
+    <script>
+        function calcApp() {
+            return {
+                view: 'calc', showAdminModal: false, adminPass: '', isOnline: navigator.onLine,
+                form: { customerName: '', customerPhone: '', material: 'Flexy Banner', width: '', height: '', sqftPrice: '', quantity: 1 },
+                stats: { logs: [] },
+                db: null,
+                initDB() {
+                    window.addEventListener('online', () => this.isOnline = true);
+                    window.addEventListener('offline', () => this.isOnline = false);
+                    this.db = new Dexie("ModernPrintDB");
+                    this.db.version(3).stores({ logs: '++id, customerName, synced, date' });
+                    this.loadLogs();
+                    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+                },
+                async loadLogs() {
+                    const data = await this.db.logs.toArray();
+                    this.stats.logs = data.sort((a,b) => new Date(b.date) - new Date(a.date));
+                },
+                calculateUnitPrice() {
+                    let w = parseFloat(this.form.width) || 0, h = parseFloat(this.form.height) || 0, p = parseFloat(this.form.sqftPrice) || 0;
+                    let unit = (this.form.material === 'SAV Sticker') ? (w * h * p) / 144 : (w * h * p);
+                    return unit.toFixed(2);
+                },
+                calculateTotalPrice() {
+                    let q = parseInt(this.form.quantity) || 1;
+                    return (this.calculateUnitPrice() * q).toFixed(2);
+                },
+                async savePrint() {
+                    if(!this.form.customerName) return alert("Customer Name Required");
+                    await this.db.logs.add({ 
+                        ...this.form, 
+                        price: this.calculateTotalPrice(), 
+                        unitPrice: this.calculateUnitPrice(),
+                        date: new Date().toISOString(), 
+                        synced: 0 
+                    });
+                    this.form = { customerName: '', customerPhone: '', material: 'Flexy Banner', width: '', height: '', sqftPrice: '', quantity: 1 };
+                    this.loadLogs();
+                    alert("Job Saved Locally ✅");
+                },
+                getStats() {
+                    const now = new Date();
+                    const sumSales = (logs) => logs.reduce((s,l) => s + parseFloat(l.price), 0).toFixed(2);
+                    const today = this.stats.logs.filter(l => new Date(l.date).toDateString() === now.toDateString());
+                    const month = this.stats.logs.filter(l => {
+                        const d = new Date(l.date);
+                        return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+                    });
+                    const year = this.stats.logs.filter(l => new Date(l.date).getFullYear() === now.getFullYear());
+                    return { today: sumSales(today), month: sumSales(month), year: sumSales(year) };
+                },
+                async syncToServer() {
+                    if(!this.isOnline) return alert("No Internet");
+                    const unsynced = await this.db.logs.where('synced').equals(0).toArray();
+                    const r = await fetch('/api/sync', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(unsynced) });
+                    if(r.ok) { await this.db.logs.where('synced').equals(0).modify({synced: 1}); alert("Cloud Sync Success ✅"); }
+                },
+                loginAdmin() {
+                    if(this.adminPass === '2312') { this.view = 'admin'; this.showAdminModal = false; this.adminPass = ''; }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
